@@ -7,13 +7,13 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.errors import DatabricksError
 
 import engine as e
+import partner_ui
 from copilot import explain, suggest
 from demo import demo
 from service import Store
 
 st.set_page_config(page_title="LakeShift AI", layout="wide")
 st.title("LakeShift AI")
-st.caption("Migração de clientes  /  Dados sintéticos  /  " + e.VERSION)
 
 
 def main():
@@ -23,7 +23,14 @@ def main():
         return
     s = Store(WorkspaceClient(), os.environ["VOLUME"], user, int(os.environ["JOB_ID"]))
     st.sidebar.write(user)
-    if st.sidebar.toggle("Demonstração individual"):
+    mode = st.sidebar.radio(
+        "Área", ["Projetos", "Demonstração individual", "Parceiros · BP"]
+    )
+    if mode == "Parceiros · BP":
+        partner_ui.show(s.w, s.job)
+        return
+    st.caption("Migração de clientes  /  Dados sintéticos  /  " + e.VERSION)
+    if mode == "Demonstração individual":
         demo(s.w, s.job)
         return
     with st.sidebar.expander("Novo projeto"), st.form("project"):

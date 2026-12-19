@@ -6,10 +6,14 @@ import time
 from pathlib import Path
 
 import engine as e
+import partners
 
 start = time.time()
 request = dbutils.widgets.get("request")
-if request == "smoke":
+if request.startswith(partners.PREFIX):
+    choices = json.loads(request.removeprefix(partners.PREFIX))
+    dbutils.notebook.exit(json.dumps(partners.verify(spark, choices)))
+elif request == "smoke":
     outputs = []
     for fixed in (False, True):
         rows = e.project(e.sample(fixed), e.HEADERS)

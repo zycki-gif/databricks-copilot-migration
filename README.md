@@ -2,13 +2,32 @@
 
 Migração de cadastros sintéticos entre ERPs fictícios. O analista importa um CSV, mapeia Clientes v1 e simula até 100 registros. Um revisor independente decide se a versão pode ser executada. O Lakeflow Job valida o lote em PySpark e gera dois CSVs. A integração direta com ERPs está fora do escopo.
 
+## Parceiros · BP
+
+O Grupo Sul adquire a Distribuidora Leste. Na virada de ERP, a equipe precisa evitar cadastros duplicados, preservar os papéis de compra e venda e explicar quais pedidos continuam retidos. Os nomes, documentos de teste, políticas, empresas e valores são fictícios. Todo o cenário é gerado em `src/partners.py`.
+
+Na barra lateral selecione **Parceiros · BP**. O ensaio funciona com uma conta e mantém as decisões apenas durante a sessão.
+
+1. Em **Resolver conflitos**, compare as fontes do documento DOC-0180. Ele já existe no destino e tem três visões. Escolha o cadastro regional AR-0180 e uma justificativa simulada. O valor dos pedidos retidos cai de R$ 2.702.349 para R$ 2.548.916. A diferença indica pedidos desbloqueados no ensaio, sem representar receita realizada.
+2. Em **Investigar parceiro**, escolha **Liberação parcial** e consulte DOC-0028. A ausência de confirmação bancária impede a visão de fornecedor. A visão de cliente segue para criação. Confira os contatos e pontos de entrega. Em **Todas**, consulte DOC-0026 para observar um endereço recuperado de uma fonte secundária.
+3. Em **Reconciliar e exportar**, valide a versão no Databricks, atualize o estado e baixe o ZIP. O app gera os arquivos somente quando os indicadores e a assinatura do plano coincidem com o retorno do job. A exportação separa criação, visões, dependentes, pendências, vínculos e diagnóstico. O arquivo de decisões aparece quando houver escolhas manuais. As referências NOVO são provisórias. O pacote serve para ensaio e não é um layout de importação de ERP.
+4. Desfaça uma decisão e compare os indicadores. Cada conjunto de escolhas tem uma assinatura própria. Uma versão já verificada pode ser reutilizada enquanto a sessão estiver ativa.
+
+### Como interpretar a reconciliação
+
+- 420 linhas de origem representam 240 documentos sintéticos, dos quais 48 já existem no destino. Para escolher o registro principal, a simulação prioriza validação e data de revisão. Nomes divergentes com a mesma prioridade exigem decisão humana. A origem de cada campo consolidado é rastreável.
+- As 340 visões são combinações distintas de documento, papel e empresa. Inicialmente há 161 criações, 66 ampliações, 39 visões existentes mantidas e 74 retenções. Uma ampliação pode usar um BP existente ou um BP criado no próprio lote. Os registros secundários contribuem com seus vínculos e pedidos mesmo quando não fornecem o nome.
+- Endereço ausente retém ambas as funções. E-mail é obrigatório para clientes e confirmação bancária para fornecedores. Cada um dos 601 contatos e locais de entrega é associado à visão da origem ou recebe motivo de retenção. Há um contato sem pai proposital.
+- A consolidação é Python em memória. O job aceita apenas escolhas entre candidatos sintéticos e reconstrói a mesma versão. O Spark compara as somas por visão nas duas direções. Os pedidos são valores inteiros em reais, distintos por cadastro. A assinatura detecta diferenças entre os planos e não constitui aprovação humana.
+- O modo BP é independente dos projetos Clientes v1. Não importa dados reais, não altera projetos, não chama modelos e não grava dados no ERP. As execuções serverless podem consumir cota.
+
 ## Demonstração com uma conta
 
-Ative **Demonstração individual** na barra lateral. Importe o exemplo integrado e aceite o mapeamento para simular as primeiras 100 linhas. Clique em **Simular revisão e executar teste** e depois em **Atualizar estado**. Compare os dois lotes, consulte o assistente e baixe os CSVs. O job recebe apenas o parâmetro fixo `smoke`. Os CSVs sintéticos aparecem na saída da tarefa e ficam disponíveis no app durante a sessão. Nenhum projeto real é alterado. A execução e as perguntas podem consumir cota.
+Escolha **Demonstração individual** na barra lateral. Importe o exemplo integrado e aceite o mapeamento para simular as primeiras 100 linhas. Clique em **Simular revisão e executar teste** e depois em **Atualizar estado**. Compare os dois lotes, consulte o assistente e baixe os CSVs. O job recebe apenas o parâmetro fixo `smoke`. Os CSVs sintéticos aparecem na saída da tarefa e ficam disponíveis no app durante a sessão. Nenhum projeto real é alterado. A execução e as perguntas podem consumir cota.
 
 ## Demonstração com duas contas
 
-1. No Databricks Apps, conceda CAN_USE no app aos participantes. Restrinja o volume, a edição do job e a pasta do bundle às identidades técnicas e aos administradores. Os participantes usam apenas o app.
+1. Na área **Projetos** do Databricks Apps, conceda CAN_USE no app aos participantes. Restrinja o volume, a edição do job e a pasta do bundle às identidades técnicas e aos administradores. Os participantes usam apenas o app.
 2. Crie um projeto com o e-mail de outro revisor. Opcionalmente indique um observador. Os perfis são vinculados ao projeto na criação. Use contas de teste.
 3. Baixe o exemplo sintético, importe o CSV, confira as sugestões e salve o mapeamento. As transformações são fixas por destino. Simule e envie para revisão. A duplicidade na simulação considera apenas a amostra.
 4. Entre com a conta revisora, confira a versão e aprove ou devolva com justificativa. Como analista, execute e atualize o estado. Investigue rejeições, pergunte “Quantas linhas têm UF inválida?” e prepare os dois arquivos. Importe os identificadores como texto ao abrir em planilhas.
@@ -31,8 +50,8 @@ source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 ruff check src tests
 ruff format --check src tests
-mypy src/engine.py src/service.py src/copilot.py src/demo.py src/app.py
-SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" python -m pytest -q --cov=engine --cov-fail-under=80
+mypy src/engine.py src/service.py src/copilot.py src/demo.py src/partners.py src/partner_ui.py src/app.py
+SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" python -m pytest -q --cov=engine --cov=partners --cov-fail-under=80
 
 databricks auth login --host "$DATABRICKS_HOST" --profile lakeshift
 databricks bundle validate --strict -t dev -p lakeshift
