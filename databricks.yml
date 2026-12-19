@@ -29,6 +29,7 @@ targets:
       branch: main
     variables:
       app_name: lakeshift
+      schema: lakeshift_bp_prod
       volume: lakeshift_prod
       analytics_schema: lakeshift_bp_prod
     workspace:

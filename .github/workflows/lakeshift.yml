@@ -44,9 +44,8 @@ jobs:
     concurrency: lakeshift-prod
     permissions:
       contents: read
-      id-token: write
     env:
-      DATABRICKS_AUTH_TYPE: github-oidc
+      DATABRICKS_AUTH_TYPE: oauth-m2m
       DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
     steps:
@@ -56,7 +55,17 @@ jobs:
       - uses: databricks/setup-cli@d6159e42bf2213e1392ee66089e8cb402dd61764
         with:
           version: '1.22.1'
-      - run: databricks bundle validate --strict -t prod
-      - run: databricks bundle deploy --fail-on-active-runs -t prod
-      - run: databricks bundle run -t prod migrate
-      - run: databricks bundle run -t prod portal
+      - name: Verify OAuth identity and deploy LakeShift
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${DATABRICKS_HOST:?Missing environment host}"
+          : "${DATABRICKS_CLIENT_ID:?Missing service principal ID}"
+          : "${DATABRICKS_CLIENT_SECRET:?Missing OAuth secret}"
+          databricks current-user me -o json | jq -e --arg client "$DATABRICKS_CLIENT_ID" '.userName == $client or .applicationId == $client' >/dev/null
+          databricks bundle validate --strict -t prod
+          databricks bundle deploy --fail-on-active-runs -t prod
+          databricks bundle run -t prod migrate
+          databricks bundle run -t prod portal
