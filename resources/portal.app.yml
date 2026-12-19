@@ -9,9 +9,9 @@ resources:
           - name: JOB_ID
             value_from: migrate
           - name: VOLUME
-            value_from: data
+            value: /Volumes/${var.catalog}/${var.schema}/${resources.volumes.data.name}
           - name: MODEL
-            value_from: model
+            value: ${var.model}
           - name: PUBLISH_JOB
             value_from: publish
           - name: BP_DASHBOARD
@@ -29,12 +29,20 @@ resources:
           job:
             id: ${resources.jobs.migrate.id}
             permission: CAN_MANAGE_RUN
-        - name: data
-          uc_securable:
-            securable_type: VOLUME
-            securable_full_name: ${var.catalog}.${var.schema}.${resources.volumes.data.name}
-            permission: WRITE_VOLUME
-        - name: model
-          serving_endpoint:
-            name: ${var.model}
-            permission: CAN_QUERY
+
+# In prod the deployer owns the volume but does not administer the catalog.
+targets:
+  dev:
+    resources:
+      apps:
+        portal:
+          resources:
+            - name: data
+              uc_securable:
+                securable_type: VOLUME
+                securable_full_name: ${var.catalog}.${var.schema}.${resources.volumes.data.name}
+                permission: WRITE_VOLUME
+            - name: model
+              serving_endpoint:
+                name: ${var.model}
+                permission: CAN_QUERY
