@@ -65,7 +65,15 @@ jobs:
           : "${DATABRICKS_CLIENT_ID:?Missing service principal ID}"
           : "${DATABRICKS_CLIENT_SECRET:?Missing OAuth secret}"
           databricks current-user me -o json | jq -e --arg client "$DATABRICKS_CLIENT_ID" '.userName == $client or .applicationId == $client' >/dev/null
-          databricks bundle validate --strict -t prod
+          gold=$(databricks bundle validate --strict -t prod -o json |
+            jq -er '.resources.pipelines.bp | .catalog + "." + .schema + ".gold_bp"')
+          # Genie checks its source when the space is created. Only seed an empty target.
+          exists=$(databricks tables exists "$gold" -o json | jq -r '.table_exists')
+          if [[ "$exists" == false ]]; then
+            databricks bundle deploy --fail-on-active-runs -t prod --select volumes.data,pipelines.bp,jobs.publish_bp
+            databricks bundle run -t prod publish_bp
+          fi
+          databricks tables exists "$gold" -o json | jq -e '.table_exists == true' >/dev/null
           databricks bundle deploy --fail-on-active-runs -t prod
           databricks bundle run -t prod migrate
           databricks bundle run -t prod portal
