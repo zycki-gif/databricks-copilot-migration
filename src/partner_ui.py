@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import uuid
 import zipfile
 from datetime import UTC, datetime
@@ -55,6 +56,17 @@ def package(plan, history, run):
 
 def show(w, job):
     st.subheader("Consolidação de parceiros")
+    if os.getenv("PUBLISH_JOB"):
+        st.sidebar.markdown("**Última publicação de BP**")
+        for key, title in [
+            ("BP_PIPELINE", "Pipeline SDP"),
+            ("BP_DASHBOARD", "Painel executivo"),
+            ("BP_GENIE", "Perguntar ao Genie"),
+        ]:
+            st.sidebar.link_button(title, w.config.host.rstrip("/") + os.environ[key])
+        st.sidebar.caption(
+            "Os links refletem a última versão publicada no workspace, que pode diferir da simulação em tela."
+        )
     st.caption(
         "Aquisição da Distribuidora Leste pelo Grupo Sul · Ensaio de migração BP-1 · Dados fictícios"
     )
@@ -259,3 +271,39 @@ def show(w, job):
                 "application/zip",
                 on_click="ignore",
             )
+
+            if os.getenv("PUBLISH_JOB"):
+                publish_version(w, choices, signature)
+
+
+def publish_version(w, choices, signature):
+    st.markdown("#### Atualizar painel e Genie")
+    st.caption(
+        "Publica as visões sintéticas desta versão no histórico compartilhado. O painel e o Genie passam a consultar a última publicação concluída."
+    )
+    state = st.session_state
+    key = "publish_" + signature
+    if key not in state:
+        if st.button("Publicar esta versão no SDP"):
+            token = state.setdefault(key + "_token", uuid.uuid4().hex)
+            state[key] = w.jobs.run_now(
+                job_id=int(os.environ["PUBLISH_JOB"]),
+                job_parameters={"choices": json.dumps(choices, sort_keys=True)},
+                idempotency_token=token,
+            ).run_id
+            st.rerun()
+        return
+    run = w.jobs.get_run(state[key])
+    st.write(f"Publicação {state[key]} · versão {signature[:10]}")
+    if not run.state.result_state:
+        st.info("Aguardando a atualização das tabelas.")
+        st.button("Consultar publicação")
+    elif run.state.result_state.value == "SUCCESS":
+        st.success(
+            "Publicação concluída. Atualize o painel ou inicie uma conversa no Genie."
+        )
+    else:
+        st.error("A publicação falhou. Confira a execução do job.")
+        if st.button("Preparar nova publicação"):
+            del state[key], state[key + "_token"]
+            st.rerun()

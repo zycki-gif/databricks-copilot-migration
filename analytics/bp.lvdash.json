@@ -1,0 +1,522 @@
+{
+  "datasets": [
+    {
+      "name": "resumo",
+      "displayName": "Posição da migração",
+      "queryLines": [
+        "SELECT SUM(visao_retida) AS retidas, SUM(retido_brl) AS montante, SUM(liberado_brl) AS liberado FROM gold_bp"
+      ]
+    },
+    {
+      "name": "acoes",
+      "displayName": "Plano por papel",
+      "queryLines": [
+        "SELECT acao, papel, COUNT(*) AS visoes FROM gold_bp GROUP BY acao, papel ORDER BY acao, papel"
+      ]
+    },
+    {
+      "name": "bloqueios",
+      "displayName": "Valor em risco",
+      "queryLines": [
+        "SELECT empresa, papel, SUM(retido_brl) AS valor FROM gold_bp GROUP BY empresa, papel ORDER BY empresa, papel"
+      ]
+    },
+    {
+      "name": "causas",
+      "displayName": "O que impede a carga?",
+      "queryLines": [
+        "SELECT motivo, COUNT(*) AS visoes, COUNT(DISTINCT documento) AS parceiros, SUM(retido_brl) AS valor FROM gold_bp WHERE visao_retida = 1 GROUP BY motivo ORDER BY valor DESC"
+      ]
+    },
+    {
+      "name": "fila",
+      "displayName": "Prioridades para a equipe de cadastro",
+      "queryLines": [
+        "SELECT documento, empresa, papel, motivo, retido_brl FROM gold_bp WHERE visao_retida = 1 ORDER BY retido_brl DESC, documento, empresa, papel LIMIT 20"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "bp",
+      "displayName": "Prontidão",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "heading",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## LakeShift   /   Prontidão para migração de parceiros\n",
+                "\n",
+                "Grupo Sul + Distribuidora Leste   ·   Última publicação sintética   ·   Uma visão por parceiro, papel e empresa"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "retidas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "resumo",
+                  "fields": [
+                    {
+                      "name": "retidas",
+                      "expression": "`retidas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "retidas",
+                  "displayName": "Visões retidas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Visões retidas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "montante",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "resumo",
+                  "fields": [
+                    {
+                      "name": "montante",
+                      "expression": "`montante`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "montante",
+                  "displayName": "Pedidos ainda retidos",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pedidos ainda retidos"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "liberado",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "resumo",
+                  "fields": [
+                    {
+                      "name": "liberado",
+                      "expression": "`liberado`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "liberado",
+                  "displayName": "Liberado desde o lote inicial",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Liberado desde o lote inicial"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "plano",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "acoes",
+                  "fields": [
+                    {
+                      "name": "acao",
+                      "expression": "`acao`"
+                    },
+                    {
+                      "name": "papel",
+                      "expression": "`papel`"
+                    },
+                    {
+                      "name": "visoes",
+                      "expression": "`visoes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "acao",
+                  "displayName": "Ação",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "visoes",
+                  "displayName": "Visões",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "papel",
+                  "displayName": "Papel",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Destino das visões por papel"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bloqueios",
+                  "fields": [
+                    {
+                      "name": "empresa",
+                      "expression": "`empresa`"
+                    },
+                    {
+                      "name": "papel",
+                      "expression": "`papel`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "empresa",
+                  "displayName": "Empresa",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "displayName": "Reais",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "papel",
+                  "displayName": "Papel",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pedidos retidos por empresa (R$)"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "causas_tab",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "causas",
+                  "fields": [
+                    {
+                      "name": "motivo",
+                      "expression": "`motivo`"
+                    },
+                    {
+                      "name": "visoes",
+                      "expression": "`visoes`"
+                    },
+                    {
+                      "name": "parceiros",
+                      "expression": "`parceiros`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "motivo",
+                    "displayName": "Motivo da retenção"
+                  },
+                  {
+                    "fieldName": "visoes",
+                    "displayName": "Visões"
+                  },
+                  {
+                    "fieldName": "parceiros",
+                    "displayName": "Parceiros"
+                  },
+                  {
+                    "fieldName": "valor",
+                    "displayName": "Retido (R$)"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "O que impede a carga?"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "fila_tab",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fila",
+                  "fields": [
+                    {
+                      "name": "documento",
+                      "expression": "`documento`"
+                    },
+                    {
+                      "name": "empresa",
+                      "expression": "`empresa`"
+                    },
+                    {
+                      "name": "papel",
+                      "expression": "`papel`"
+                    },
+                    {
+                      "name": "motivo",
+                      "expression": "`motivo`"
+                    },
+                    {
+                      "name": "retido_brl",
+                      "expression": "`retido_brl`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "documento",
+                    "displayName": "Documento"
+                  },
+                  {
+                    "fieldName": "empresa",
+                    "displayName": "Empresa"
+                  },
+                  {
+                    "fieldName": "papel",
+                    "displayName": "Papel"
+                  },
+                  {
+                    "fieldName": "motivo",
+                    "displayName": "Pendência"
+                  },
+                  {
+                    "fieldName": "retido_brl",
+                    "displayName": "Pedidos (R$)"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Prioridades para a equipe de cadastro"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "foot",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Leitura**   ·   Liberado corresponde a pedidos inicialmente retidos que passaram nas regras. Esses valores não representam faturamento."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 12,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F2F5F9",
+        "dark": "#12212E"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#172B3B"
+      },
+      "fontColor": {
+        "light": "#102C41",
+        "dark": "#EEF4FA"
+      },
+      "selectionColor": {
+        "light": "#1764AC",
+        "dark": "#78BDFF"
+      },
+      "visualizationColors": [
+        "#136D82",
+        "#E88336",
+        "#684DB4",
+        "#3DA780",
+        "#C44560",
+        "#5773B7"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    },
+    "genieSpace": {
+      "isEnabled": true,
+      "overrideId": "${resources.genie_spaces.bp_agent.id}",
+      "enablementMode": "ENABLED"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+resources:
+  pipelines:
+    bp:
+      name: lakeshift-bp
+      catalog: ${var.catalog}
+      schema: ${var.analytics_schema}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        lakeshift.input: /Volumes/${var.catalog}/${var.schema}/${resources.volumes.data.name}/bp_snapshots
+      libraries:
+        - file:
+            path: ../analytics/bp.sql

@@ -1,0 +1,27 @@
+resources:
+  genie_spaces:
+    bp_agent:
+      title: LakeShift | Migração de parceiros
+      description: Perguntas em português sobre o último ensaio sintético de BP, retenções e pedidos liberados.
+      warehouse_id: ${var.warehouse_id}
+      serialized_space: |
+        {
+          "version": 2,
+          "config": {"sample_questions": [
+            {"id":"10000000000000000000000000000001","question":["Quantas visões estão retidas?"]},
+            {"id":"10000000000000000000000000000002","question":["Qual o valor total dos pedidos retidos em reais?"]},
+            {"id":"10000000000000000000000000000003","question":["Quanto foi liberado por empresa?"]}
+          ]},
+          "data_sources":{"tables":[{"identifier":"${var.catalog}.${var.analytics_schema}.gold_bp"}]},
+          "instructions":{
+            "text_instructions":[{"id":"20000000000000000000000000000001","content":[
+              "Responda em português brasileiro. Use apenas gold_bp, com dados fictícios da última publicação. Cada linha representa uma visão de um documento em um papel e empresa. Conte parceiros com COUNT(DISTINCT documento). ",
+              "Para visões retidas some visao_retida. Para pedidos ainda retidos some retido_brl. Para pedidos desbloqueados desde o início some liberado_brl. Valor original retido é SUM(retido_inicial_brl). Os montantes estão em reais inteiros e não são faturamento. Não há contagem de pedidos individuais nem histórico temporal. Informe quando não houver evidência."
+            ]}],
+            "example_question_sqls":[
+              {"id":"30000000000000000000000000000001","question":["Quantas visões estão retidas?"],"sql":["SELECT SUM(visao_retida) AS visoes_retidas FROM ${var.catalog}.${var.analytics_schema}.gold_bp"]},
+              {"id":"30000000000000000000000000000002","question":["Qual o valor total dos pedidos retidos em reais?"],"sql":["SELECT SUM(retido_brl) AS pedidos_retidos_brl FROM ${var.catalog}.${var.analytics_schema}.gold_bp"]},
+              {"id":"30000000000000000000000000000003","question":["Quanto foi liberado por empresa?"],"sql":["SELECT empresa, SUM(liberado_brl) AS total_liberado_brl FROM ${var.catalog}.${var.analytics_schema}.gold_bp GROUP BY empresa ORDER BY total_liberado_brl DESC"]}
+            ]
+          }
+        }

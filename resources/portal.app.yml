@@ -3,7 +3,28 @@ resources:
     portal:
       name: ${var.app_name}
       source_code_path: ../src
+      config:
+        command: [streamlit, run, app.py]
+        env:
+          - name: JOB_ID
+            value_from: migrate
+          - name: VOLUME
+            value_from: data
+          - name: MODEL
+            value_from: model
+          - name: PUBLISH_JOB
+            value_from: publish
+          - name: BP_DASHBOARD
+            value: /dashboardsv3/${resources.dashboards.cockpit.id}/published
+          - name: BP_GENIE
+            value: /genie/rooms/${resources.genie_spaces.bp_agent.id}
+          - name: BP_PIPELINE
+            value: /pipelines/${resources.pipelines.bp.id}
       resources:
+        - name: publish
+          job:
+            id: ${resources.jobs.publish_bp.id}
+            permission: CAN_MANAGE_RUN
         - name: migrate
           job:
             id: ${resources.jobs.migrate.id}
