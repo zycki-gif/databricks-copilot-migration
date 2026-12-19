@@ -239,6 +239,7 @@ class Store:
             body={
                 "messages": [{"role": "user", "content": payload}],
                 "max_tokens": 800,
+                "response_format": {"type": "json_object"},
             },
         )
         self.event(

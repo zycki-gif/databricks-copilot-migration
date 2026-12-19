@@ -138,3 +138,30 @@ def test_journey(tmp_path):
         originals.append((folder, good))
     assert analyst.download(originals[0][0], "valid") == originals[0][1]
     spark.stop()
+
+
+def test_model_contract(tmp_path):
+    w = NS(files=Files(), api_client=Mock())
+    store = Store(w, "x", "analyst", 1)
+    store.root = str(tmp_path)
+    project = store.create("Clientes", "A", "B", "reviewer", "")
+    path = store.save(project, e.sample(), e.HEADERS, None)
+
+    def ask(prompt):
+        return store.ask(path, "model", prompt)
+
+    for text, expected in [
+        ('{"filter":"INVALID_STATE","count":15}', "IA verificada"),
+        ('{"filter":"code","count":15}', "Cálculo direto"),
+        ("invalid", "Cálculo direto"),
+    ]:
+        w.api_client.do.return_value = {"choices": [{"message": {"content": text}}]}
+        assert expected in explain(
+            "Quantas linhas têm UF inválida? SENTINEL",
+            {"errors": {"INVALID_STATE": 15}},
+            ask,
+        )
+        body = w.api_client.do.call_args.kwargs["body"]
+        assert body["response_format"] == {"type": "json_object"}
+        assert "SENTINEL" not in str(body)
+        assert "Cliente 42" not in str(body)

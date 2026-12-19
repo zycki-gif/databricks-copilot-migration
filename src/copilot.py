@@ -76,7 +76,7 @@ def explain(question, stats, ask):
     count = stats["errors"].get(k, 0)
     try:
         answer = ask(
-            'Return JSON object {"filter":code,"count":integer} using only this aggregate '
+            "Convert this one-entry JSON dictionary into a JSON object with filter equal to the exact input key and count equal to its value. Return JSON only. "
             + json.dumps({k: count})
         )
         if answer != {"filter": k, "count": count}:
