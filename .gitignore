@@ -1,0 +1,7 @@
+.venv/
+.databricks/
+__pycache__/
+.*cache/
+.coverage
+.env*
+.DS_Store

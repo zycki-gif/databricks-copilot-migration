@@ -1,0 +1,53 @@
+# LakeShift AI
+
+Migração de cadastros sintéticos entre ERPs fictícios. O analista importa um CSV, mapeia Clientes v1 e simula até 100 registros. Um revisor independente decide se a versão pode ser executada. O Lakeflow Job valida o lote em PySpark e gera dois CSVs. A integração direta com ERPs está fora do escopo.
+
+## Demonstração
+
+1. No Databricks Apps, conceda CAN_USE no app aos participantes. Restrinja o volume, a edição do job e a pasta do bundle às identidades técnicas e aos administradores. Os participantes usam apenas o app.
+2. Crie um projeto com o e-mail de outro revisor. Opcionalmente indique um observador. Os perfis são vinculados ao projeto na criação. Use contas de teste.
+3. Baixe o exemplo sintético, importe o CSV, confira as sugestões e salve o mapeamento. As transformações são fixas por destino. Simule e envie para revisão. A duplicidade na simulação considera apenas a amostra.
+4. Entre com a conta revisora, confira a versão e aprove ou devolva com justificativa. Como analista, execute e atualize o estado. Investigue rejeições, pergunte “Quantas linhas têm UF inválida?” e prepare os dois arquivos. Importe os identificadores como texto ao abrir em planilhas.
+5. Com a primeira execução selecionada, importe o exemplo corrigido. Se as colunas forem compatíveis o app mantém o mapeamento. Repita simulação, revisão e execução. Consulte a versão anterior pelo seletor.
+
+| Lote | Válidos | Rejeitados | Ocorrências | UF inválida |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 920 | 80 | 85 | 15 |
+| Corrigido | 950 | 50 | 55 | 15 |
+
+O gerador em `src/engine.py` preserva 00042 e cria dez pares duplicados. Cinco linhas acumulam dois erros. Não envie dados pessoais, arquivos de terceiros ou fórmulas de planilhas.
+
+## Desenvolvimento
+
+Python 3.11, Java 21 e CLI Databricks 1.22.1. O perfil deve apontar para um workspace com Unity Catalog, Apps, compute serverless e endpoint compatível com chat. Ajuste as variáveis do bundle para seu catálogo, schema e modelo. O deployment cria um volume gerenciado, um job e um app com identidade própria.
+
+```sh
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+ruff check src tests
+ruff format --check src tests
+mypy src/engine.py src/service.py src/copilot.py src/app.py
+SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" python -m pytest -q --cov=engine --cov-fail-under=80
+
+databricks auth login --host "$DATABRICKS_HOST" --profile lakeshift
+databricks bundle validate --strict -t dev -p lakeshift
+databricks bundle deploy -t dev -p lakeshift
+databricks bundle run -t dev -p lakeshift migrate
+databricks bundle run -t dev -p lakeshift portal
+```
+
+A execução padrão do job usa o modo smoke com dois lotes sintéticos em memória. Não publica arquivos. O caminho com aprovação usa a chave de projeto, versão e tentativa gerada pelo app. O job confere o hash da configuração, os perfis e a entrada. O app só libera arquivos com manifesto, hashes válidos e sucesso do job. Tentativas após falha usam outra pasta. Pare o app quando ocioso com `databricks apps stop NOME -p lakeshift`. A destruição do bundle pode excluir dados do volume gerenciado.
+
+## Entrega contínua
+
+O workflow LakeShift verifica PRs e pushes na main em runner Linux sem acesso ao workspace. O teste de integração usa Spark real local e substitutos para Files e Jobs. Para publicar, configure o ambiente GitHub `prod` com proteção de branch main e revisores, variáveis DATABRICKS_HOST e DATABRICKS_CLIENT_ID, e uma identidade de serviço exclusiva com [federação OIDC](https://docs.databricks.com/aws/en/dev-tools/auth/provider-github) limitada ao sujeito `repo:OWNER/REPO:environment:prod`. Conceda acesso ao workspace, criação de apps e jobs, uso do catálogo e schema, criação de volume e consulta ao modelo. Não grave tokens no Git.
+
+Em Actions, execute LakeShift manualmente na main. Após os testes, a CLI valida o destino prod, publica o bundle, executa o teste distribuído e só então inicia a revisão do app. Se o teste falhar, verifique o job atualizado antes de reexecutar. Para retornar ao código anterior reverta o PR e publique novamente. Preserve compatibilidade dos arquivos históricos. [Modos de deployment](https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes) e [GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/ci-cd/github).
+
+## Evidências e limites
+
+- Motor e fluxo local com PySpark testados nos dois lotes, inclusive bloqueio antes da aprovação, acesso cruzado, repetição da chave e preservação dos arquivos. O teste remoto de desenvolvimento passou nos dois lotes em 19/12/2026. A verificação com duas contas reais continua pendente.
+- Streamlit hospeda a interface e as operações de servidor. O volume armazena CSVs e JSON sem sobrescrita pelo app. A proteção depende de permissões UC. Não há armazenamento WORM, banco transacional, API REST independente ou tabelas Delta. A entrada e a saída passam pela memória do driver. O limite de 50 MB é de entrada e não garante capacidade para qualquer formato.
+- O modelo recebe apenas cabeçalhos autorizados ou uma métrica. O assistente suporta contagens por um único motivo e confere a resposta com o agregado. Erros acionam o cálculo local. A auditoria registra a preparação do download e uso de tokens quando retornado pelo endpoint.
+- Ainda faltam medições de concorrência, três execuções de 100 mil linhas, avaliação rotulada em MLflow, alertas, testes de acessibilidade, recuperação com falha real e custos. App ativo, compute serverless, armazenamento e inferência podem consumir cota. Nenhum valor financeiro foi medido.
