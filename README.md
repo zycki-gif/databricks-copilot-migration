@@ -67,14 +67,17 @@ SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" python -m pytest
 
 databricks auth login --host "$DATABRICKS_HOST" --profile lakeshift
 databricks bundle validate --strict -t dev -p lakeshift
+# Somente em um destino vazio, materialize a Gold antes de criar o Genie.
+databricks bundle deploy -t dev -p lakeshift --select volumes.data,pipelines.bp,jobs.publish_bp
+databricks bundle run -t dev -p lakeshift publish_bp
+# Deploy regular
 databricks bundle deploy -t dev -p lakeshift
 databricks bundle run -t dev -p lakeshift migrate
-databricks bundle run -t dev -p lakeshift publish_bp
 databricks bundle run -t dev -p lakeshift portal
 databricks bundle summary -t dev -p lakeshift
 ```
 
-O job publish_bp gera por padrão o exemplo DOC-0180. Execute-o uma vez após o primeiro deploy, ou pelo app com as decisões escolhidas. Não há agendamento. A publicação usa compute de jobs, SDP, armazenamento e o warehouse nas consultas. Confira as permissões de visualização antes da apresentação. O CD não substitui automaticamente a última rodada por dados de exemplo.
+O job publish_bp gera por padrão o exemplo DOC-0180. O Genie exige a Gold ao criar o espaço. O CD executa publish_bp antes do deploy completo apenas se a tabela não existir. Nas demais execuções, use o app para publicar novas decisões. Não há agendamento. A publicação usa compute de jobs, SDP, armazenamento e o warehouse nas consultas. Confira as permissões de visualização antes da apresentação. O CD não substitui automaticamente a última rodada por dados de exemplo.
 
 A execução padrão do job migrate usa o modo smoke com dois lotes sintéticos em memória. Retorna os CSVs sintéticos na saída do notebook sem escrever no volume. O caminho com aprovação usa a chave de projeto, versão e tentativa gerada pelo app. O job confere o hash da configuração, os perfis e a entrada. O app só libera arquivos com manifesto, hashes válidos e sucesso do job. Tentativas após falha usam outra pasta. Pare o app quando ocioso com `databricks apps stop NOME -p lakeshift`. A destruição do bundle pode excluir dados do volume gerenciado.
 
