@@ -2,6 +2,18 @@
 
 Migração de cadastros sintéticos entre ERPs fictícios. O analista importa um CSV, mapeia Clientes v1 e simula até 100 registros. Um revisor independente decide se a versão pode ser executada. O Lakeflow Job valida o lote em PySpark e gera dois CSVs. A integração direta com ERPs está fora do escopo.
 
+## Apresentação de cinco minutos
+
+**Pergunta de abertura** — Quanto do valor em pedidos retidos depende de uma única decisão cadastral?
+
+1. **Databricks Apps** · Abra Parceiros · BP. Compare os nomes do DOC-0180 e escolha AR-0180 com uma justificativa. A exposição cai de R$ 2.702.349 para R$ 2.548.916. Mostre a diferença entre um parceiro e suas visões.
+2. **Lakeflow Jobs** · Em Reconciliar e exportar, valide a versão e clique em Atualizar validação. A publicação é opcional e compartilhada. O botão Publicar esta versão no SDP dispara outro job, que reconstrói o lote sintético e confere em Spark os valores por visão antes de gravar o arquivo no volume. Consulte o estado até a conclusão. Para uma apresentação rápida use a versão de exemplo já publicada.
+3. **Spark Declarative Pipelines** · Abra Pipeline SDP na barra lateral. Mostre o fluxo e as regras de qualidade em [bp.sql](analytics/bp.sql). A Bronze lê o histórico de arquivos JSON. A Silver exige 340 visões por execução, chaves únicas, valores válidos e ações conhecidas. A Gold seleciona a publicação mais recente e calcula os indicadores por visão. As três camadas são views materializadas no Unity Catalog.
+4. **AI/BI Dashboard** · Abra Painel executivo e atualize os dados. Mostre as 71 visões retidas, R$ 153.433 liberados e as maiores pendências. Consulte as tabelas de causas e prioridades para escolher a próxima ação de saneamento.
+5. **Genie** · Abra Perguntar ao Genie. Pergunte “Quanto foi liberado por empresa?”. Para essa decisão, espere R$ 80.213 na Leste e R$ 73.220 na Sul. Pergunte “Quantas visões estão retidas?” e “Qual o valor total dos pedidos retidos em reais?”. A fonte configurada é apenas gold_bp. As permissões no catálogo continuam sendo a fronteira de acesso.
+
+O painel e o Genie consultam o último ensaio publicado, não as mudanças locais da sessão. A publicação grava o resultado sintético, sem e-mails de usuários, justificativas ou uploads de projetos. Os valores indicam pedidos desbloqueados e não faturamento. Não some valores de execuções distintas. Os números acima correspondem à escolha única AR-0180.
+
 ## Parceiros · BP
 
 O Grupo Sul adquire a Distribuidora Leste. Na virada de ERP, a equipe precisa evitar cadastros duplicados, preservar os papéis de compra e venda e explicar quais pedidos continuam retidos. Os nomes, documentos de teste, políticas, empresas e valores são fictícios. Todo o cenário é gerado em `src/partners.py`.
@@ -42,7 +54,7 @@ O gerador em `src/engine.py` preserva 00042 e cria dez pares duplicados. Cinco l
 
 ## Desenvolvimento
 
-Python 3.11, Java 21 e CLI Databricks 1.22.1. O perfil deve apontar para um workspace com Unity Catalog, Apps, compute serverless e endpoint compatível com chat. Ajuste as variáveis do bundle para seu catálogo, schema e modelo. O deployment cria um volume gerenciado, um job e um app com identidade própria.
+Python 3.11, Java 21 e CLI Databricks 1.22.1. O perfil deve apontar para um workspace com Unity Catalog, Apps, compute serverless e endpoint compatível com chat. Ajuste as variáveis do bundle para seu catálogo, schema e modelo. O bundle gerencia o volume, dois jobs, um pipeline serverless, o painel, o Genie e o app com identidade própria. O manifesto do app fica em `resources/portal.app.yml`. O warehouse padrão é Serverless Starter Warehouse. Para outro, defina BUNDLE_VAR_warehouse_id. A identidade de implantação precisa de acesso ao warehouse, criação de schema e views materializadas, pipelines, dashboards e Genie. Para outros usuários, conceda acesso explícito ao painel, espaço do Genie, warehouse, catálogo, schema e SELECT na Gold. O painel usa credenciais do visualizador. O acesso ao app permite acionar os jobs de demonstração. Restrinja-o aos participantes autorizados.
 
 ```sh
 python3.11 -m venv .venv
@@ -50,17 +62,21 @@ source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 ruff check src tests
 ruff format --check src tests
-mypy src/engine.py src/service.py src/copilot.py src/demo.py src/partners.py src/partner_ui.py src/app.py
+mypy src/engine.py src/service.py src/copilot.py src/demo.py src/partners.py src/partner_ui.py src/snapshot.py src/app.py
 SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" python -m pytest -q --cov=engine --cov=partners --cov-fail-under=80
 
 databricks auth login --host "$DATABRICKS_HOST" --profile lakeshift
 databricks bundle validate --strict -t dev -p lakeshift
 databricks bundle deploy -t dev -p lakeshift
 databricks bundle run -t dev -p lakeshift migrate
+databricks bundle run -t dev -p lakeshift publish_bp
 databricks bundle run -t dev -p lakeshift portal
+databricks bundle summary -t dev -p lakeshift
 ```
 
-A execução padrão do job usa o modo smoke com dois lotes sintéticos em memória. Retorna os CSVs sintéticos na saída do notebook sem escrever no volume. O caminho com aprovação usa a chave de projeto, versão e tentativa gerada pelo app. O job confere o hash da configuração, os perfis e a entrada. O app só libera arquivos com manifesto, hashes válidos e sucesso do job. Tentativas após falha usam outra pasta. Pare o app quando ocioso com `databricks apps stop NOME -p lakeshift`. A destruição do bundle pode excluir dados do volume gerenciado.
+O job publish_bp gera por padrão o exemplo DOC-0180. Execute-o uma vez após o primeiro deploy, ou pelo app com as decisões escolhidas. Não há agendamento. A publicação usa compute de jobs, SDP, armazenamento e o warehouse nas consultas. Confira as permissões de visualização antes da apresentação. O CD não substitui automaticamente a última rodada por dados de exemplo.
+
+A execução padrão do job migrate usa o modo smoke com dois lotes sintéticos em memória. Retorna os CSVs sintéticos na saída do notebook sem escrever no volume. O caminho com aprovação usa a chave de projeto, versão e tentativa gerada pelo app. O job confere o hash da configuração, os perfis e a entrada. O app só libera arquivos com manifesto, hashes válidos e sucesso do job. Tentativas após falha usam outra pasta. Pare o app quando ocioso com `databricks apps stop NOME -p lakeshift`. A destruição do bundle pode excluir dados do volume gerenciado.
 
 ## Entrega contínua
 

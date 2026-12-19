@@ -1,0 +1,25 @@
+resources:
+  jobs:
+    publish_bp:
+      name: lakeshift-publicar-bp
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      parameters:
+        - name: choices
+          default: '{"DOC-0180":"AR-0180"}'
+      tasks:
+        - task_key: snapshot
+          timeout_seconds: 900
+          notebook_task:
+            notebook_path: ../src/publish.py
+            base_parameters:
+              root: /Volumes/${var.catalog}/${var.schema}/${resources.volumes.data.name}/bp_snapshots
+              execution: "{{job.run_id}}"
+        - task_key: reconcile
+          depends_on:
+            - task_key: snapshot
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.bp.id}
+            full_refresh: false
+          timeout_seconds: 1200

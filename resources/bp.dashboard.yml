@@ -1,0 +1,9 @@
+resources:
+  dashboards:
+    cockpit:
+      display_name: LakeShift | Prontidão para migração
+      file_path: ../analytics/bp.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.analytics_schema}
+      embed_credentials: false
