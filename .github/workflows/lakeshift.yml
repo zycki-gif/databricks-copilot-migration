@@ -75,5 +75,12 @@ jobs:
           fi
           databricks tables exists "$gold" -o json | jq -e '.table_exists == true' >/dev/null
           databricks bundle deploy --fail-on-active-runs -t prod
+          # Grant only on the bundle-owned volume. Parent usage is managed by the schema owner.
+          resources=$(databricks bundle summary -t prod -o json)
+          app=$(jq -er '.resources.apps.portal.name' <<< "$resources")
+          principal=$(databricks apps get "$app" -o json | jq -er '.service_principal_client_id | select(length > 0)')
+          volume=$(jq -er '.resources.volumes.data | [.catalog_name,.schema_name,.name] | join(".")' <<< "$resources")
+          grants=$(jq -cn --arg principal "$principal" '{changes:[{principal:$principal,add:["READ_VOLUME","WRITE_VOLUME"]}]}')
+          databricks grants update volume "$volume" --json "$grants" >/dev/null
           databricks bundle run -t prod migrate
           databricks bundle run -t prod portal
