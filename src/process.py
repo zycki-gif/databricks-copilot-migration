@@ -10,9 +10,13 @@ import engine as e
 start = time.time()
 request = dbutils.widgets.get("request")
 if request == "smoke":
+    outputs = []
     for fixed in (False, True):
         rows = e.project(e.sample(fixed), e.HEADERS)
         stats, good, bad = e.reconcile(rows, e.distributed(spark, rows))
+        outputs.append(
+            {"stats": stats, "valid": good.decode(), "invalid": bad.decode()}
+        )
         print(stats)
         assert (
             stats["valid"] == (950 if fixed else 920)
@@ -21,6 +25,7 @@ if request == "smoke":
         assert (
             sum(stats["errors"].values()) == (55 if fixed else 85) and b"00042," in good
         )
+    dbutils.notebook.exit(json.dumps(outputs))
 else:
     if not re.fullmatch("[a-f0-9]{32}/[a-f0-9]{32}/[a-f0-9]{32}", request):
         raise ValueError("ID inválido")

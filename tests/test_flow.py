@@ -165,3 +165,28 @@ def test_model_contract(tmp_path):
         assert body["response_format"] == {"type": "json_object"}
         assert "SENTINEL" not in str(body)
         assert "Cliente 42" not in str(body)
+
+
+def test_demo_isolated(monkeypatch):
+    from collections import Counter
+
+    output = Mock()
+    widgets = Mock()
+    widgets.get.return_value = "smoke"
+
+    def local(_, rows):
+        counts = Counter(r[0] for r in rows)
+        return [(i, e.validator()(r, counts[r[0]])) for i, r in enumerate(rows, 1)]
+
+    monkeypatch.setattr(e, "distributed", local)
+    runpy.run_path(
+        "src/process.py",
+        init_globals={"spark": None, "dbutils": NS(widgets=widgets, notebook=output)},
+    )
+    widgets.get.assert_called_once_with("request")
+    import json
+
+    results = json.loads(output.exit.call_args.args[0])
+    for data, count in zip(results, [920, 950], strict=True):
+        assert len(e.parse(data["valid"].encode())[1]) == count
+        assert len(e.parse(data["invalid"].encode())[1]) == 1000 - count
