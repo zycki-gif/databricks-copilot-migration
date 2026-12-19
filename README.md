@@ -2,7 +2,11 @@
 
 Migração de cadastros sintéticos entre ERPs fictícios. O analista importa um CSV, mapeia Clientes v1 e simula até 100 registros. Um revisor independente decide se a versão pode ser executada. O Lakeflow Job valida o lote em PySpark e gera dois CSVs. A integração direta com ERPs está fora do escopo.
 
-## Demonstração
+## Demonstração com uma conta
+
+Ative **Demonstração individual** na barra lateral. Importe o exemplo integrado e aceite o mapeamento para simular as primeiras 100 linhas. Clique em **Simular revisão e executar teste** e depois em **Atualizar estado**. Compare os dois lotes, consulte o assistente e baixe os CSVs. O job recebe apenas o parâmetro fixo `smoke`. Os CSVs sintéticos aparecem na saída da tarefa e ficam disponíveis no app durante a sessão. Nenhum projeto real é alterado. A execução e as perguntas podem consumir cota.
+
+## Demonstração com duas contas
 
 1. No Databricks Apps, conceda CAN_USE no app aos participantes. Restrinja o volume, a edição do job e a pasta do bundle às identidades técnicas e aos administradores. Os participantes usam apenas o app.
 2. Crie um projeto com o e-mail de outro revisor. Opcionalmente indique um observador. Os perfis são vinculados ao projeto na criação. Use contas de teste.
@@ -27,7 +31,7 @@ source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 ruff check src tests
 ruff format --check src tests
-mypy src/engine.py src/service.py src/copilot.py src/app.py
+mypy src/engine.py src/service.py src/copilot.py src/demo.py src/app.py
 SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" python -m pytest -q --cov=engine --cov-fail-under=80
 
 databricks auth login --host "$DATABRICKS_HOST" --profile lakeshift
@@ -37,7 +41,7 @@ databricks bundle run -t dev -p lakeshift migrate
 databricks bundle run -t dev -p lakeshift portal
 ```
 
-A execução padrão do job usa o modo smoke com dois lotes sintéticos em memória. Não publica arquivos. O caminho com aprovação usa a chave de projeto, versão e tentativa gerada pelo app. O job confere o hash da configuração, os perfis e a entrada. O app só libera arquivos com manifesto, hashes válidos e sucesso do job. Tentativas após falha usam outra pasta. Pare o app quando ocioso com `databricks apps stop NOME -p lakeshift`. A destruição do bundle pode excluir dados do volume gerenciado.
+A execução padrão do job usa o modo smoke com dois lotes sintéticos em memória. Retorna os CSVs sintéticos na saída do notebook sem escrever no volume. O caminho com aprovação usa a chave de projeto, versão e tentativa gerada pelo app. O job confere o hash da configuração, os perfis e a entrada. O app só libera arquivos com manifesto, hashes válidos e sucesso do job. Tentativas após falha usam outra pasta. Pare o app quando ocioso com `databricks apps stop NOME -p lakeshift`. A destruição do bundle pode excluir dados do volume gerenciado.
 
 ## Entrega contínua
 

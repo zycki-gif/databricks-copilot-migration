@@ -8,6 +8,7 @@ from databricks.sdk.errors import DatabricksError
 
 import engine as e
 from copilot import explain, suggest
+from demo import demo
 from service import Store
 
 st.set_page_config(page_title="LakeShift AI", layout="wide")
@@ -22,6 +23,9 @@ def main():
         return
     s = Store(WorkspaceClient(), os.environ["VOLUME"], user, int(os.environ["JOB_ID"]))
     st.sidebar.write(user)
+    if st.sidebar.toggle("Demonstração individual"):
+        demo(s.w, s.job)
+        return
     with st.sidebar.expander("Novo projeto"), st.form("project"):
         name = st.text_input("Projeto")
         source = st.text_input("ERP de origem", "Legado")
