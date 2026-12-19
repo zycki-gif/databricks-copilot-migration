@@ -1,0 +1,17 @@
+resources:
+  jobs:
+    migrate:
+      name: lakeshift-migrate
+      max_concurrent_runs: 2
+      queue:
+        enabled: true
+      parameters:
+        - name: request
+          default: smoke
+      tasks:
+        - task_key: validate
+          timeout_seconds: 1200
+          notebook_task:
+            notebook_path: ../src/process.py
+            base_parameters:
+              root: /Volumes/${var.catalog}/${var.schema}/${resources.volumes.data.name}

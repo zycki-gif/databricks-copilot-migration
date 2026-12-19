@@ -1,0 +1,7 @@
+resources:
+  volumes:
+    data:
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      name: ${var.volume}
+      volume_type: MANAGED

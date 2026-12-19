@@ -1,0 +1,29 @@
+bundle:
+  name: lakeshift
+  databricks_cli_version: ">= 1.0.0"
+include:
+  - resources/*.yml
+variables:
+  catalog:
+    default: workspace
+  schema:
+    default: default
+  volume:
+    default: lakeshift_${workspace.current_user.short_name}
+  app_name:
+    default: lakeshift-${workspace.current_user.domain_friendly_name}
+  model:
+    default: databricks-gpt-oss-120b
+targets:
+  dev:
+    default: true
+    mode: development
+  prod:
+    mode: production
+    git:
+      branch: main
+    variables:
+      app_name: lakeshift
+      volume: lakeshift_prod
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

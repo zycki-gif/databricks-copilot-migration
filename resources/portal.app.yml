@@ -1,0 +1,19 @@
+resources:
+  apps:
+    portal:
+      name: ${var.app_name}
+      source_code_path: ../src
+      resources:
+        - name: migrate
+          job:
+            id: ${resources.jobs.migrate.id}
+            permission: CAN_MANAGE_RUN
+        - name: data
+          uc_securable:
+            securable_type: VOLUME
+            securable_full_name: ${var.catalog}.${var.schema}.${resources.volumes.data.name}
+            permission: WRITE_VOLUME
+        - name: model
+          serving_endpoint:
+            name: ${var.model}
+            permission: CAN_QUERY

@@ -1,0 +1,8 @@
+command: ["streamlit", "run", "app.py"]
+env:
+  - name: JOB_ID
+    valueFrom: migrate
+  - name: VOLUME
+    valueFrom: data
+  - name: MODEL
+    valueFrom: model
